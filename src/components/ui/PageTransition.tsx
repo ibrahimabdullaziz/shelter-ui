@@ -1,4 +1,3 @@
-import { motion } from "motion/react";
 import type { ReactNode } from "react";
 
 interface PageTransitionProps {
@@ -6,17 +5,14 @@ interface PageTransitionProps {
   className?: string;
 }
 
+/**
+ * @deprecated Route animation now lives in `AnimatedOutlet`. This is a plain
+ * pass-through kept until each page is rebuilt (redesign Phase 4), then deleted.
+ */
 export function PageTransition({ children, className }: PageTransitionProps) {
   return (
-    <motion.div
-      className={className}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.28, ease: "easeOut" }}
-      style={{ minHeight: "inherit", display: "contents" }}
-    >
+    <div className={className} style={{ display: "contents" }}>
       {children}
-    </motion.div>
+    </div>
   );
 }

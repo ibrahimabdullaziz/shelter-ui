@@ -1,39 +1,19 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap");
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/dm-sans";
+@import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/base.css";
 
+/*
+ * Legacy aliases. The pages that haven't been migrated yet still use these names;
+ * they now resolve to the new Figma tokens, so the whole app picks up the new palette.
+ * Delete this block once every page uses the tokens/Tailwind directly (Phase 6).
+ */
 :root {
-  font-family: "DM Sans", "Segoe UI", sans-serif;
-  color: var(--color-ink);
-  background: var(--color-canvas);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  font-weight: 400;
-
-  --font-body: "DM Sans", "Segoe UI", sans-serif;
-  --font-display: "DM Serif Display", Georgia, serif;
-
-  /* ── Dark Nighttime Palette ── */
-  --color-ink: #e8e6e3;
-  --color-text: #b0aead;
-  --color-muted: #6b7280;
-  --color-primary: #d4a574;
-  --color-primary-hover: #c4915e;
-  --color-accent: #7cb3d4;
-  --color-accent-soft: rgba(124, 179, 212, 0.12);
-  --color-canvas: #0a0f1a;
-  --color-surface: #141b2d;
-  --color-surface-muted: #1a2236;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-strong: rgba(255, 255, 255, 0.15);
-  --color-success: #4ade80;
-  --color-success-soft: rgba(74, 222, 128, 0.12);
-  --color-warning: #fbbf24;
-  --color-warning-soft: rgba(251, 191, 36, 0.12);
-  --color-danger: #f87171;
-  --color-danger-soft: rgba(248, 113, 113, 0.12);
-  --color-info: #60a5fa;
-  --color-info-soft: rgba(96, 165, 250, 0.12);
+  --color-primary-hover: var(--color-primary-strong);
+  --color-accent: var(--color-olive);
+  --color-accent-soft: var(--color-success-soft);
+  --color-surface-muted: var(--color-sand);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -44,55 +24,13 @@
   --space-8: 32px;
   --space-10: 40px;
 
-  --radius-control: 6px;
-  --radius-panel: 10px;
-  --radius-media: 12px;
-  --shadow-surface: 0 8px 32px rgba(0, 0, 0, 0.4);
-  --focus-ring: 0 0 0 3px rgba(212, 165, 116, 0.3);
-  --motion-fast: 150ms ease;
-  --glass-bg: rgba(20, 27, 45, 0.6);
-  --glass-border: rgba(255, 255, 255, 0.06);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  min-width: 320px;
-  min-height: 100vh;
-  margin: 0;
-  color: var(--color-ink);
-  background: var(--color-canvas);
-  font-family: var(--font-body);
-}
-
-html {
-  scroll-behavior: smooth;
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-a {
-  color: inherit;
-}
-
-button,
-a,
-input,
-select,
-textarea {
-  -webkit-tap-highlight-color: transparent;
-}
-
-:where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid var(--color-primary);
-  outline-offset: 3px;
+  --radius-control: var(--radius-input);
+  --radius-panel: var(--radius-card);
+  --shadow-surface: var(--shadow-card);
+  --focus-ring: 0 0 0 3px var(--color-primary-soft);
+  --motion-fast: 150ms var(--ease-out-soft);
+  --glass-bg: rgb(255 255 255 / 0.72);
+  --glass-border: rgb(43 30 23 / 0.06);
 }
 
 :where(
@@ -101,7 +39,7 @@ textarea {
   .host-form-field select,
   .host-form-field textarea
 ) {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(43, 30, 23, 0.05);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-control);
   color: var(--color-ink);
@@ -151,24 +89,24 @@ textarea {
 
 .ui-button--primary {
   background: var(--color-primary);
-  color: #0a0f1a;
+  color: #fff;
 }
 
 .ui-button--primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
-  box-shadow: 0 4px 16px rgba(212, 165, 116, 0.3);
+  box-shadow: 0 4px 16px rgba(200, 85, 61, 0.3);
   transform: translateY(-1px);
 }
 
 .ui-button--secondary {
   border-color: var(--color-border-strong);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(43, 30, 23, 0.05);
   color: var(--color-ink);
 }
 
 .ui-button--secondary:hover:not(:disabled) {
   border-color: var(--color-primary);
-  background: rgba(212, 165, 116, 0.08);
+  background: rgba(200, 85, 61, 0.08);
   color: var(--color-primary);
 }
 
@@ -178,12 +116,12 @@ textarea {
 }
 
 .ui-button--quiet:hover:not(:disabled) {
-  background: rgba(212, 165, 116, 0.08);
+  background: rgba(200, 85, 61, 0.08);
 }
 
 .ui-button--danger {
   border-color: rgba(248, 113, 113, 0.3);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(43, 30, 23, 0.03);
   color: var(--color-danger);
 }
 
@@ -245,7 +183,7 @@ textarea {
 }
 
 .ui-status-badge--neutral {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(43, 30, 23, 0.06);
   color: var(--color-muted);
 }
 
@@ -296,7 +234,7 @@ textarea {
   aspect-ratio: 1;
   place-items: center;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(43, 30, 23, 0.05);
   color: var(--color-primary);
   font-size: 22px;
 }
@@ -360,7 +298,7 @@ textarea {
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(43, 30, 23, 0.06);
   color: var(--color-muted);
   font-size: 20px;
   line-height: 1;
@@ -369,7 +307,7 @@ textarea {
 }
 
 .modal-close:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(43, 30, 23, 0.1);
   color: var(--color-ink);
 }
 
