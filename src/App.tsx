@@ -4,7 +4,6 @@ import { AnimatedOutlet } from "./components/layout/AnimatedOutlet";
 import { Footer } from "./components/layout/Footer";
 import { Navbar } from "./components/layout/Navbar";
 import { Toaster } from "./components/ui/Toast";
-import "./App.css";
 
 const authPaths = new Set([
   "/login",
@@ -22,12 +21,12 @@ function App() {
     <MotionConfig reducedMotion="user">
       <LayoutGroup>
         {isAuthPage ? (
-          <AnimatedOutlet className="auth-route-transition" />
+          <AnimatedOutlet />
         ) : (
-          <div className="site-shell">
+          <div className="flex min-h-dvh flex-col">
             <Navbar />
-            <div className="site-content">
-              <AnimatedOutlet className="route-transition" />
+            <div className="flex-1">
+              <AnimatedOutlet />
             </div>
             <Footer />
           </div>

@@ -10,20 +10,26 @@ interface AuthCardPageProps {
   children: ReactNode;
   /** Shown under the card. Defaults to "Back to log in". */
   footer?: ReactNode;
+  /** Inside the site shell (navbar above), so no logo or extra top room. */
+  inShell?: boolean;
 }
 
 /**
  * Verify email, Forgot password and Reset password: one centered card on a
  * warm glow. The card's height animates when its step changes.
  */
-export function AuthCardPage({ children, footer }: AuthCardPageProps) {
+export function AuthCardPage({ children, footer, inShell = false }: AuthCardPageProps) {
   return (
-    <main className="relative grid min-h-dvh place-items-center overflow-hidden bg-canvas px-4 pt-24 pb-12">
+    <main
+      className={`relative grid place-items-center overflow-hidden bg-canvas px-4 pb-12 ${
+        inShell ? "pt-12" : "min-h-dvh pt-24"
+      }`}
+    >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_42%,var(--color-primary-soft),transparent)] opacity-80"
       />
-      <Logo className="absolute top-6 left-5 sm:left-10" />
+      {!inShell && <Logo className="absolute top-6 left-5 sm:left-10" />}
 
       <div className="relative w-full max-w-[440px]">
         <motion.section

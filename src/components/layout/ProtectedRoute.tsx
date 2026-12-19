@@ -14,14 +14,18 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
 
   if (authStatus === "initializing") {
     return (
-      <div className="session-route-message" aria-hidden="true" />
+      <div className="grid min-h-[60dvh] place-items-center" aria-hidden="true">
+        <span className="size-8 animate-pulse rounded-full bg-sand-muted" />
+      </div>
     );
   }
 
   if (authStatus === "error") {
     return (
-      <div className="session-route-message" role="alert">
-        This page is unavailable until your session can be verified.
+      <div className="mx-auto mt-24 max-w-md px-5 text-center text-text" role="alert">
+        <p className="font-display text-2xl text-ink">We couldn’t check your session</p>
+        <p className="mt-2 text-sm">
+        This page opens once your session can be verified.</p>
       </div>
     );
   }
@@ -37,7 +41,7 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
   const user = currentUserQuery.data;
   if (!user) {
     return (
-      <div className="session-route-message" aria-busy="true" role="status">
+      <div className="mx-auto mt-24 grid place-items-center gap-3 text-sm text-text" aria-busy="true" role="status">
         Preparing your page…
       </div>
     );

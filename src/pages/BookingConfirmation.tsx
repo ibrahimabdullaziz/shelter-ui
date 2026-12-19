@@ -1,5 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { AuthCardPage, AuthCardHeader, AuthStep } from "../components/auth/AuthCard";
+import { Alert } from "../components/ui/Alert";
+import { ButtonLink } from "../components/ui/Button";
+import { SuccessCheck } from "../components/ui/SuccessCheck";
+import { EmptyState } from "../components/ui/EmptyState";
+import { formatPrice } from "../lib/format";
 import { listMyBookings } from "../api/bookings";
 import { listCurrencies } from "../api/catalog";
 import { useUnitQuery } from "../hooks/useUnitsQuery";
@@ -9,7 +15,6 @@ import {
   parseDateOnlyUtc,
 } from "../components/features/bookings/bookingDateUtils";
 import { QueryErrorState } from "../components/ui/QueryErrorState";
-import { PageTransition } from "../components/ui/PageTransition";
 import { BookingStatusBadge } from "../components/features/bookings/BookingStatusBadge";
 import { bookingKeys } from "../queries/bookingKeys";
 import { catalogKeys } from "../queries/catalogKeys";
@@ -20,22 +25,10 @@ interface BookingConfirmationState {
   currencyCode?: string;
 }
 
-function formatBookingTotal(
-  totalPrice: number | string,
-  currencyCode?: string,
-): string {
+function formatBookingTotal(totalPrice: number | string, currencyCode?: string): string {
   const amount = Number(totalPrice);
   if (!Number.isFinite(amount)) return "Amount unavailable";
-  if (!currencyCode) return amount.toFixed(2);
-
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currencyCode,
-    }).format(amount);
-  } catch {
-    return `${amount.toFixed(2)} ${currencyCode}`;
-  }
+  return formatPrice(amount, currencyCode, { cents: true });
 }
 
 function normalizeBookingDate(value: unknown): string | undefined {
@@ -115,12 +108,8 @@ export default function BookingConfirmationPage() {
     retry: false,
     refetchOnMount: "always",
     refetchInterval: (query) => {
-      const currentBooking = query.state.data?.find(
-        (item) => item.id === id,
-      );
-      return currentBooking && currentBooking.status !== "PENDING"
-        ? false
-        : 5_000;
+      const currentBooking = query.state.data?.find((item) => item.id === id);
+      return currentBooking && currentBooking.status !== "PENDING" ? false : 5_000;
     },
   });
 
@@ -132,7 +121,6 @@ export default function BookingConfirmationPage() {
     data: unit,
     isLoading: isUnitLoading,
     isError: isUnitError,
-    error: unitError,
     refetch: refetchUnit,
   } = useUnitQuery(booking?.unitId ?? "");
   const currenciesQuery = useQuery({
@@ -144,128 +132,134 @@ export default function BookingConfirmationPage() {
 
   if (!booking && bookingsQuery.isLoading) {
     return (
-      <main className="route-state" aria-live="polite">
-        Loading booking confirmation...
-      </main>
-    );
-  }
-
-  if (!booking && bookingsQuery.isError) {
-    return (
-      <main className="route-state">
-        <QueryErrorState
-          error={bookingsQuery.error}
-          onRetry={() => void bookingsQuery.refetch()}
-        />
-        <Link to="/bookings">View your bookings</Link>
-      </main>
+      <AuthCardPage inShell>
+        <p role="status" aria-live="polite" className="py-6 text-center text-sm text-text">
+          Loading your booking…
+        </p>
+      </AuthCardPage>
     );
   }
 
   if (!booking) {
     return (
-      <main className="route-state">
-        <h1>Booking not found</h1>
-        <p>The booking data is missing or invalid.</p>
-        <Link to="/bookings">View your bookings</Link>
-      </main>
+      <AuthCardPage inShell footer={<ButtonLink to="/bookings" variant="ghost">View your trips</ButtonLink>}>
+        {bookingsQuery.isError ? (
+          <QueryErrorState error={bookingsQuery.error} onRetry={() => void bookingsQuery.refetch()} />
+        ) : (
+          <EmptyState
+            icon="?"
+            title="Booking not found"
+            description="This booking is missing or the link is out of date."
+          />
+        )}
+      </AuthCardPage>
     );
   }
 
   const currencyCode =
     state?.currencyCode ??
-    currenciesQuery.data?.find((currency) => currency.id === unit?.currencyId)
-      ?.code;
+    currenciesQuery.data?.find((currency) => currency.id === unit?.currencyId)?.code;
   const amount = formatBookingTotal(booking.totalPrice, currencyCode);
-  const nights = calculateBookingPrice(
-    booking.checkIn,
-    booking.checkOut,
-    1,
-  ).nights;
-  const unitName =
-    unit?.title ??
-    (isUnitLoading ? "Loading unit..." : `Unit ${booking.unitId}`);
+  const nights = calculateBookingPrice(booking.checkIn, booking.checkOut, 1).nights;
+  const unitName = unit?.title ?? (isUnitLoading ? "Loading unit…" : `Unit ${booking.unitId}`);
+  const rejected = booking.status === "REJECTED" || booking.status === "CANCELLED";
+
+  const message =
+    booking.status === "PENDING"
+      ? "Your request has been sent to the host. You’ll see an update here once they review it."
+      : booking.status === "CONFIRMED"
+        ? "The host confirmed your stay. Pack your bags."
+        : booking.status === "REJECTED"
+          ? "The host couldn’t accept these dates. Try another stay or different nights."
+          : booking.status === "CANCELLED"
+            ? "This booking was cancelled."
+            : "This stay is complete. Thanks for staying with us.";
 
   return (
-    <PageTransition>
-      <main className="unit-confirmation-page">
-      <section
-        className="unit-confirmation-card ui-surface"
-        aria-labelledby="booking-confirmation-title"
-      >
-        <h1 id="booking-confirmation-title">Booking confirmation</h1>
-        {booking.status === "PENDING" && (
-          <p className="booking-confirmation-message" role="status">
-            Your request has been sent to the host. You’ll see an update here
-            after they review it.
-          </p>
-        )}
-        {booking.status === "CONFIRMED" && (
-          <p className="booking-confirmation-message" role="status">
-            The host confirmed your booking.
-          </p>
-        )}
-        {booking.status === "REJECTED" && (
-          <p className="booking-confirmation-message" role="status">
-            The host rejected this booking request. Please contact the host if
-            you need more information.
-          </p>
-        )}
+    <AuthCardPage
+      inShell
+      footer={
+        <div className="flex items-center justify-center gap-4 text-[13px]">
+          <Link to={`/units/${booking.unitId}`} className="font-semibold text-text hover:text-ink">
+            Return to the listing
+          </Link>
+        </div>
+      }
+    >
+      <AuthStep>
+        <AuthCardHeader
+          icon={
+            rejected ? (
+              <span aria-hidden="true" className="grid size-16 place-items-center rounded-full bg-danger-soft text-danger text-2xl">
+                !
+              </span>
+            ) : (
+              <SuccessCheck />
+            )
+          }
+          title={booking.status === "PENDING" ? "Request sent" : rejected ? "Not confirmed" : "Booking confirmed"}
+        >
+          {message}
+        </AuthCardHeader>
+
         {bookingsQuery.isError && (
-          <QueryErrorState
-            error={bookingsQuery.error}
-            onRetry={() => void bookingsQuery.refetch()}
-          />
+          <div className="mb-4">
+            <QueryErrorState error={bookingsQuery.error} onRetry={() => void bookingsQuery.refetch()} />
+          </div>
         )}
-        <p className="unit-confirmation-status">
-          <span>Booking status</span>
-          <BookingStatusBadge status={booking.status} />
-        </p>
-        <dl className="unit-confirmation-facts">
-          <div>
-            <dt>Unit</dt>
-            <dd>
-              <Link to={`/units/${booking.unitId}`}>{unitName}</Link>
-            </dd>
-          </div>
-          <div>
-            <dt>Confirmation</dt>
-            <dd>{booking.id}</dd>
-          </div>
-          <div>
-            <dt>Check-in</dt>
-            <dd>
-              <time dateTime={booking.checkIn}>
-                {formatBookingDate(booking.checkIn)}
-              </time>
-            </dd>
-          </div>
-          <div>
-            <dt>Check-out</dt>
-            <dd>
-              <time dateTime={booking.checkOut}>
-                {formatBookingDate(booking.checkOut)}
-              </time>
-            </dd>
-          </div>
-          <div>
-            <dt>Number of nights</dt>
-            <dd>{nights}</dd>
-          </div>
-          <div>
-            <dt>Total</dt>
-            <dd>{amount}</dd>
-          </div>
+
+        <dl className="grid gap-px overflow-hidden rounded-card border border-border bg-border text-sm">
+          <Row label="Stay at">
+            {isUnitError ? (
+              <button type="button" onClick={() => void refetchUnit()} className="font-semibold text-primary">
+                Couldn’t load the name. Retry
+              </button>
+            ) : (
+              <Link to={`/units/${booking.unitId}`} className="font-semibold text-ink hover:text-primary-strong">
+                {unitName}
+              </Link>
+            )}
+          </Row>
+          <Row label="Dates">
+            <time dateTime={booking.checkIn}>{formatBookingDate(booking.checkIn)}</time>
+            {" → "}
+            <time dateTime={booking.checkOut}>{formatBookingDate(booking.checkOut)}</time>
+            <span className="text-text"> · {nights} {nights === 1 ? "night" : "nights"}</span>
+          </Row>
+          <Row label="Status">
+            <BookingStatusBadge status={booking.status} />
+          </Row>
+          <Row label="Total">
+            <span className="font-display text-lg text-ink">{amount}</span>
+          </Row>
+          <Row label="Reference">
+            <span className="font-mono text-xs text-text">{booking.id}</span>
+          </Row>
         </dl>
-        {isUnitError && (
-          <QueryErrorState
-            error={unitError}
-            onRetry={() => void refetchUnit()}
-          />
-        )}
-        <Link to={`/units/${booking.unitId}`}>Return to the listing</Link>
-      </section>
-      </main>
-    </PageTransition>
+
+        <div className="mt-6 grid gap-2.5">
+          <ButtonLink to="/bookings" variant="primary" size="lg" block>
+            View my trips
+          </ButtonLink>
+          <ButtonLink to="/" variant="outline" size="lg" block>
+            Keep exploring
+          </ButtonLink>
+        </div>
+      </AuthStep>
+      {booking.status === "PENDING" && (
+        <div className="mt-4">
+          <Alert tone="info">We’ll refresh this page automatically while the host decides.</Alert>
+        </div>
+      )}
+    </AuthCardPage>
+  );
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[110px_minmax(0,1fr)] items-center gap-3 bg-surface px-4 py-3">
+      <dt className="text-[13px] text-text">{label}</dt>
+      <dd className="min-w-0 text-ink">{children}</dd>
+    </div>
   );
 }

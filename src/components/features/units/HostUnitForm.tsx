@@ -1,13 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "../../ui/Button";
+import { Alert } from "../../ui/Alert";
+import { Field, Input, Select, Textarea } from "../../ui/Field";
 import { getApiErrorMessage } from "../../../lib/getApiErrorMessage";
-import type {
-  Category,
-  City,
-  CreateUnitPayload,
-  Currency,
-  Unit,
-} from "../../../types/api";
+import type { Category, City, CreateUnitPayload, Currency, Unit } from "../../../types/api";
 
 interface HostUnitFormProps {
   unit?: Unit;
@@ -22,6 +18,12 @@ interface HostUnitFormProps {
   onRetryCatalogs: () => void;
   onSubmit: (payload: CreateUnitPayload) => void;
   onCancel: () => void;
+}
+
+/** Keeps a saved value selectable even if its option list no longer has it. */
+function withCurrent<T extends { id: string }>(items: T[], currentId: string | undefined, label: string) {
+  if (!currentId || items.some((item) => item.id === currentId)) return null;
+  return { id: currentId, label };
 }
 
 export function HostUnitForm({
@@ -41,6 +43,9 @@ export function HostUnitForm({
   const [cityId, setCityId] = useState(unit?.cityId ?? "");
   const [categoryId, setCategoryId] = useState(unit?.categoryId ?? "");
   const [currencyId, setCurrencyId] = useState(unit?.currencyId ?? "");
+  const missingCity = withCurrent(cities, unit?.cityId, "Current city (unavailable)");
+  const missingCategory = withCurrent(categories, unit?.categoryId, "Current category (unavailable)");
+  const missingCurrency = withCurrent(currencies, unit?.currencyId, "Current currency (unavailable)");
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -57,42 +62,29 @@ export function HostUnitForm({
   };
 
   return (
-    <form className="host-unit-form ui-surface" onSubmit={handleSubmit}>
-      <div className="host-unit-form-heading">
-        <h3>{unit ? "Edit unit" : "Add a unit"}</h3>
-        <Button
-          type="button"
-          size="small"
-          onClick={onCancel}
-          disabled={isPending}
-        >
-          Cancel
-        </Button>
-      </div>
-
-      {catalogsLoading && <p role="status">Loading form options...</p>}
-      {catalogsHaveError && (
-        <div className="host-operation-error" role="alert">
-          <span>Some form options could not be loaded.</span>{" "}
-          <button type="button" onClick={onRetryCatalogs}>
-            Retry
-          </button>
-        </div>
-      )}
-      {error != null && (
-        <p className="host-operation-error" role="alert">
-          {getApiErrorMessage(error)}
+    <form className="grid gap-5" onSubmit={handleSubmit}>
+      {catalogsLoading && (
+        <p role="status" className="text-sm text-text">
+          Loading form options…
         </p>
       )}
+      {catalogsHaveError && (
+        <Alert>
+          Some form options couldn’t be loaded.{" "}
+          <button type="button" onClick={onRetryCatalogs} className="font-semibold underline">
+            Try again
+          </button>
+        </Alert>
+      )}
+      <Alert>{error != null ? getApiErrorMessage(error) : null}</Alert>
 
-      <div className="host-unit-form-grid">
-        <label className="host-form-field">
-          Name
-          <input name="title" required defaultValue={unit?.title ?? ""} />
-        </label>
-        <label className="host-form-field">
-          Price per night
-          <input
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Name" htmlFor="unit-title" className="sm:col-span-2">
+          <Input id="unit-title" name="title" required placeholder="Sunset villa with pool" defaultValue={unit?.title ?? ""} />
+        </Field>
+        <Field label="Price per night" htmlFor="unit-price">
+          <Input
+            id="unit-price"
             name="pricePerNight"
             type="number"
             min="0"
@@ -100,43 +92,26 @@ export function HostUnitForm({
             required
             defaultValue={unit?.pricePerNight ?? ""}
           />
-        </label>
-        <label className="host-form-field">
-          Maximum guests
-          <input
-            name="maxGuests"
-            type="number"
-            min="1"
-            step="1"
-            required
-            defaultValue={unit?.maxGuests ?? ""}
-          />
-        </label>
-        <label className="host-form-field">
-          City
-          <select
-            name="cityId"
-            required
-            value={cityId}
-            onChange={(event) => setCityId(event.target.value)}
-          >
+        </Field>
+        <Field label="Maximum guests" htmlFor="unit-guests">
+          <Input id="unit-guests" name="maxGuests" type="number" min="1" step="1" required defaultValue={unit?.maxGuests ?? ""} />
+        </Field>
+        <Field label="City" htmlFor="unit-city">
+          <Select id="unit-city" name="cityId" required value={cityId} onChange={(event) => setCityId(event.target.value)}>
             <option value="" disabled>
               Select a city
             </option>
-            {unit?.cityId &&
-              !cities.some((city) => city.id === unit.cityId) && (
-                <option value={unit.cityId}>Current city (unavailable)</option>
-              )}
+            {missingCity && <option value={missingCity.id}>{missingCity.label}</option>}
             {cities.map((city) => (
               <option key={city.id} value={city.id}>
                 {city.name}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="host-form-field">
-          Category
-          <select
+          </Select>
+        </Field>
+        <Field label="Category" htmlFor="unit-category">
+          <Select
+            id="unit-category"
             name="categoryId"
             required
             value={categoryId}
@@ -145,24 +120,17 @@ export function HostUnitForm({
             <option value="" disabled>
               Select a category
             </option>
-            {unit?.categoryId &&
-              !categories.some(
-                (category) => category.id === unit.categoryId,
-              ) && (
-                <option value={unit.categoryId}>
-                  Current category (unavailable)
-                </option>
-              )}
+            {missingCategory && <option value={missingCategory.id}>{missingCategory.label}</option>}
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="host-form-field">
-          Currency
-          <select
+          </Select>
+        </Field>
+        <Field label="Currency" htmlFor="unit-currency" className="sm:col-span-2">
+          <Select
+            id="unit-currency"
             name="currencyId"
             required
             value={currencyId}
@@ -171,40 +139,32 @@ export function HostUnitForm({
             <option value="" disabled>
               Select a currency
             </option>
-            {unit?.currencyId &&
-              !currencies.some(
-                (currency) => currency.id === unit.currencyId,
-              ) && (
-                <option value={unit.currencyId}>
-                  Current currency (unavailable)
-                </option>
-              )}
+            {missingCurrency && <option value={missingCurrency.id}>{missingCurrency.label}</option>}
             {currencies.map((currency) => (
               <option key={currency.id} value={currency.id}>
-                {currency.code} -{" "}
-                {currency.symbol ?? currency.name ?? currency.code}
+                {currency.code} — {currency.symbol ?? currency.name ?? currency.code}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="host-form-field host-form-field-wide">
-          Description
-          <textarea
+          </Select>
+        </Field>
+        <Field label="Description" htmlFor="unit-description" className="sm:col-span-2">
+          <Textarea
+            id="unit-description"
             name="description"
             required
-            rows={4}
+            rows={5}
+            placeholder="What makes this place feel like home?"
             defaultValue={unit?.description ?? ""}
           />
-        </label>
+        </Field>
       </div>
 
-      <div className="host-unit-form-actions">
-        <Button
-          variant="primary"
-          type="submit"
-          disabled={isPending || !catalogsReady}
-        >
-          {isPending ? "Saving..." : unit ? "Save changes" : "Create unit"}
+      <div className="flex flex-wrap justify-end gap-2.5 border-t border-border pt-5">
+        <Button type="button" variant="ghost" onClick={onCancel} disabled={isPending}>
+          Cancel
+        </Button>
+        <Button variant="primary" type="submit" loading={isPending} disabled={!catalogsReady}>
+          {unit ? "Save changes" : "Create place"}
         </Button>
       </div>
     </form>

@@ -3,12 +3,16 @@ import { useEffect, useRef } from "react";
 
 interface AnimatedNumberProps {
   value: number;
-  format: (value: number) => string;
+  format?: (value: number) => string;
   className?: string;
 }
 
 /** Counts from the previous value to the new one (e.g. a booking total). */
-export function AnimatedNumber({ value, format, className }: AnimatedNumberProps) {
+export function AnimatedNumber({
+  value,
+  format = (latest) => Math.round(latest).toLocaleString(),
+  className,
+}: AnimatedNumberProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const motionValue = useMotionValue(value);
   const reduceMotion = useReducedMotion();
