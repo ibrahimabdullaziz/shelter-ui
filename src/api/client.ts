@@ -29,7 +29,7 @@ client.interceptors.response.use(
     const originalRequest = error.config as RetryConfig | undefined;
     const url = originalRequest?.url ?? "";
     const isAuthEndpoint =
-      /\/api\/auth\/(?:login|register|refresh|verify-email|forgot-password|reset-password)(?:\?|$)/.test(
+      /\/api\/auth\/(?:login|register|refresh|logout|verify-email|resend-verification|forgot-password|reset-password)(?:\?|$)/.test(
         url,
       );
 
