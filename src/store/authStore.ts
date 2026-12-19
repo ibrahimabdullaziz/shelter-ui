@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import type { AuthTokens } from "../types/api";
 
 export type AuthStatus =
@@ -20,6 +20,61 @@ interface AuthState {
   setHasHydrated: (hasHydrated: boolean) => void;
   setAuthStatus: (authStatus: AuthStatus) => void;
 }
+
+const REMEMBER_KEY = "shelter-remember-me";
+
+function remembersDevice(): boolean {
+  try {
+    return localStorage.getItem(REMEMBER_KEY) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * "Remember me" on the login form. When it's off, tokens live in
+ * sessionStorage and are gone once the browser closes.
+ */
+export function setRememberMe(remember: boolean): void {
+  try {
+    localStorage.setItem(REMEMBER_KEY, String(remember));
+  } catch {
+    // Storage blocked: tokens stay wherever the browser lets them.
+  }
+}
+
+/**
+ * Reads from either storage and writes only to the one "Remember me" picked.
+ * Does nothing where storage isn't available (tests, locked-down browsers).
+ */
+const authStorage: StateStorage = {
+  getItem: (name) => {
+    try {
+      return sessionStorage.getItem(name) ?? localStorage.getItem(name);
+    } catch {
+      return null;
+    }
+  },
+  setItem: (name, value) => {
+    try {
+      const [keep, drop] = remembersDevice()
+        ? [localStorage, sessionStorage]
+        : [sessionStorage, localStorage];
+      keep.setItem(name, value);
+      drop.removeItem(name);
+    } catch {
+      // Not persisted: the session lasts until the page closes.
+    }
+  },
+  removeItem: (name) => {
+    try {
+      localStorage.removeItem(name);
+      sessionStorage.removeItem(name);
+    } catch {
+      // Nothing was stored.
+    }
+  },
+};
 
 export const useAuthStore = create<AuthState>()(
   persist(
@@ -44,7 +99,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: "shelter-auth",
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => authStorage),
       partialize: (state) => ({
         accessToken: state.accessToken,
         refreshToken: state.refreshToken,

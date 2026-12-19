@@ -5,4 +5,5 @@ export const authQueryKeys = {
   login: ["auth", "mutation", "login"] as const,
   register: ["auth", "mutation", "register"] as const,
   logout: ["auth", "mutation", "logout"] as const,
+  becomeHost: ["auth", "mutation", "become-host"] as const,
 };
