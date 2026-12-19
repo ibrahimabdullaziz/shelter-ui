@@ -1,9 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Mail } from "lucide-react";
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
-import { Link, Navigate, useNavigate } from "react-router-dom";
-import { AuthFormLayout } from "../components/auth/AuthFormLayout";
+import { useForm, useWatch } from "react-hook-form";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { AuthHeading } from "../components/auth/AuthSplitLayout";
+import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
+import { Checkbox } from "../components/ui/Checkbox";
+import { Field, Input } from "../components/ui/Field";
+import { describedBy } from "../components/ui/fieldUtils";
+import { PasswordInput, StrengthMeter } from "../components/ui/PasswordInput";
 import { useRegisterMutation } from "../hooks/useAuthQueries";
 import { getApiErrorMessage } from "../lib/getApiErrorMessage";
 import {
@@ -12,15 +18,31 @@ import {
 } from "../lib/validation/authSchemas";
 import { useAuthStore } from "../store/authStore";
 
+const linkClasses = "font-semibold text-primary transition-colors hover:text-primary-strong";
+
 export default function Register() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const authStatus = useAuthStore((state) => state.authStatus);
   const mutation = useRegisterMutation();
+
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
-  } = useForm<RegisterFormValues>({ resolver: zodResolver(registerSchema) });
+  } = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      firstName: "",
+      lastName: "",
+      email: "",
+      password: "",
+      // "Become a host" links send people here with ?role=host.
+      wantsToHost: searchParams.get("role") === "host",
+    },
+  });
+  const password = useWatch({ control, name: "password" });
 
   useEffect(() => {
     if (authStatus === "authenticated") {
@@ -28,125 +50,120 @@ export default function Register() {
     }
   }, [authStatus, navigate]);
 
-  if (authStatus === "authenticated") {
-    return <main aria-busy="true">Returning to Shelter...</main>;
-  }
-
   if (authStatus === "forbidden") {
     return <Navigate to="/403" replace />;
   }
 
-  const onSubmit = handleSubmit((values) =>
-    mutation.mutate(values, {
-      onSuccess: () =>
-        navigate("/verify-email", {
-          replace: true,
-          state: { email: values.email },
-        }),
-    }),
+  if (authStatus === "authenticated") {
+    return (
+      <p className="text-sm text-text" aria-busy="true">
+        Taking you back to Shelter…
+      </p>
+    );
+  }
+
+  const onSubmit = handleSubmit(({ wantsToHost, ...values }) =>
+    mutation.mutate(
+      { ...values, role: wantsToHost ? "HOST" : "GUEST" },
+      {
+        onSuccess: () =>
+          navigate("/verify-email", {
+            replace: true,
+            // `sent` starts the resend countdown: the server just emailed a code.
+            state: { email: values.email, sent: true },
+          }),
+      },
+    ),
   );
 
   return (
-    <AuthFormLayout
-      eyebrow="MAKE YOURSELF AT HOME"
-      title="Create your account"
-      description="A good stay starts with the right place."
-    >
-      <form className="auth-form" onSubmit={onSubmit} noValidate>
-        {mutation.isError && (
-          <p className="form-error form-error-summary" role="alert">
-            {getApiErrorMessage(mutation.error)}
-          </p>
-        )}
-        <div className="form-row">
-          <label className="form-field">
-            <span>First name</span>
-            <input
-              type="text"
+    <>
+      <AuthHeading
+        title="Create your account"
+        subtitle="Join Shelter to book stays — or share your own."
+      />
+
+      <form className="grid gap-5" onSubmit={onSubmit} noValidate>
+        <Alert>{mutation.isError ? getApiErrorMessage(mutation.error) : null}</Alert>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="First name" htmlFor="register-first-name" error={errors.firstName?.message}>
+            <Input
+              id="register-first-name"
               autoComplete="given-name"
-              aria-invalid={Boolean(errors.firstName)}
-              aria-describedby={
-                errors.firstName ? "register-first-name-error" : undefined
-              }
+              placeholder="Sara"
+              {...describedBy("register-first-name", errors.firstName?.message)}
               {...register("firstName")}
             />
-            {errors.firstName && (
-              <small className="form-error" id="register-first-name-error">
-                {errors.firstName.message}
-              </small>
-            )}
-          </label>
-
-          <label className="form-field">
-            <span>Last name</span>
-            <input
-              type="text"
+          </Field>
+          <Field label="Last name" htmlFor="register-last-name" error={errors.lastName?.message}>
+            <Input
+              id="register-last-name"
               autoComplete="family-name"
-              aria-invalid={Boolean(errors.lastName)}
-              aria-describedby={
-                errors.lastName ? "register-last-name-error" : undefined
-              }
+              placeholder="Mansour"
+              {...describedBy("register-last-name", errors.lastName?.message)}
               {...register("lastName")}
             />
-            {errors.lastName && (
-              <small className="form-error" id="register-last-name-error">
-                {errors.lastName.message}
-              </small>
-            )}
-          </label>
+          </Field>
         </div>
 
-        <label className="form-field">
-          <span>Email</span>
-          <input
+        <Field label="Email address" htmlFor="register-email" error={errors.email?.message}>
+          <Input
+            id="register-email"
             type="email"
             autoComplete="email"
-            aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? "register-email-error" : undefined}
+            placeholder="you@example.com"
+            icon={<Mail />}
+            {...describedBy("register-email", errors.email?.message)}
             {...register("email")}
           />
-          {errors.email && (
-            <small className="form-error" id="register-email-error">
-              {errors.email.message}
-            </small>
-          )}
-        </label>
+        </Field>
 
-        <label className="form-field">
-          <span>Password</span>
-          <input
-            type="password"
+        <Field
+          label="Password"
+          htmlFor="register-password"
+          error={errors.password?.message}
+          hint={<StrengthMeter password={password} />}
+        >
+          <PasswordInput
+            id="register-password"
             autoComplete="new-password"
-            aria-invalid={Boolean(errors.password)}
-            aria-describedby={
-              errors.password ? "register-password-error" : undefined
-            }
+            placeholder="At least 8 characters"
+            {...describedBy("register-password", errors.password?.message, true)}
             {...register("password")}
           />
-          {errors.password && (
-            <small className="form-error" id="register-password-error">
-              {errors.password.message}
-            </small>
-          )}
-        </label>
+        </Field>
 
-        <Button
-          className="auth-submit"
-          type="submit"
-          variant="primary"
-          size="large"
-          disabled={mutation.isPending}
-        >
-          {mutation.isPending ? "Creating account..." : "Create account"}
+        <Checkbox
+          card
+          label="I want to host my place"
+          description="List your home and take bookings. You can still book stays."
+          {...register("wantsToHost")}
+        />
+
+        <Button type="submit" variant="primary" size="lg" block loading={mutation.isPending}>
+          Create account
         </Button>
+
+        <p className="-mt-1 text-center text-xs text-muted">
+          By continuing you agree to Shelter’s Terms and Privacy Policy.
+        </p>
       </form>
 
-      <p className="auth-switch">
-        Already have an account? <Link to="/login">Log in</Link>
-      </p>
-      <p className="auth-switch auth-switch-secondary">
-        Have a verification code? <Link to="/verify-email">Verify email</Link>
-      </p>
-    </AuthFormLayout>
+      <div className="mt-7 grid gap-1.5 text-sm text-text">
+        <p>
+          Already have an account?{" "}
+          <Link to="/login" className={linkClasses}>
+            Log in
+          </Link>
+        </p>
+        <p className="text-[13px]">
+          Have a code from us?{" "}
+          <Link to="/verify-email" className={linkClasses}>
+            Verify your email
+          </Link>
+        </p>
+      </div>
+    </>
   );
 }

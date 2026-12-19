@@ -107,7 +107,7 @@ export default function FavoritesPage() {
             <UnitCard
               key={unit.id}
               unit={unit}
-              cityName={cityNameMap.get(unit.cityId)}
+              locationLabel={cityNameMap.get(unit.cityId)}
               categoryName={categoryNameMap.get(unit.categoryId)}
               currencyCode={currencyCodeMap.get(unit.currencyId)}
             />

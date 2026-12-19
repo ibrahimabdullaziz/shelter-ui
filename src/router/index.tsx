@@ -12,6 +12,7 @@ import {
   HostOverviewPage,
   HostUnitsPage,
 } from "./hostPages";
+import { AuthSplitLayout } from "../components/auth/AuthSplitLayout";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
 import {
@@ -32,8 +33,14 @@ export const router = createBrowserRouter([
     element: <App />,
     errorElement: <RouteErrorPage />,
     children: [
-      { path: "login", element: <Login /> },
-      { path: "register", element: <Register /> },
+      {
+        // Log in and Sign up share the split layout, so the photo stays put between them.
+        element: <AuthSplitLayout />,
+        children: [
+          { path: "login", element: <Login /> },
+          { path: "register", element: <Register /> },
+        ],
+      },
       { path: "verify-email", element: <VerifyEmailPage /> },
       { path: "forgot-password", element: <ForgotPasswordPage /> },
       { path: "reset-password", element: <ResetPasswordPage /> },
@@ -50,7 +57,8 @@ export const router = createBrowserRouter([
         children: [
           { path: "favorites", element: <FavoritesPage /> },
           {
-            element: <ProtectedRoute allowedRoles={["GUEST"]} />,
+            // Hosts can book stays too.
+            element: <ProtectedRoute allowedRoles={["GUEST", "HOST"]} />,
             children: [
               {
                 path: "bookings/:id/confirmation",

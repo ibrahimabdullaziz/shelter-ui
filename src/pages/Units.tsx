@@ -1,392 +1,198 @@
-import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { motion } from "motion/react";
-import { listCategories, listCities, listCurrencies } from "../api/catalog";
+import { SearchX } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useState } from "react";
+import { CategoryChips } from "../components/features/home/CategoryChips";
+import { FiltersModal } from "../components/features/home/FiltersModal";
+import { HomeHero } from "../components/features/home/HomeHero";
+import { HostCta } from "../components/features/home/HostCta";
+import { useStaySearch } from "../components/features/home/useStaySearch";
 import { UnitCard } from "../components/features/units/UnitCard";
 import { UnitCardSkeleton } from "../components/features/units/UnitCardSkeleton";
-import { HeroSection } from "../components/features/units/HeroSection";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
-import { PageTransition } from "../components/ui/PageTransition";
+import { Pagination } from "../components/ui/Pagination";
 import { QueryErrorState } from "../components/ui/QueryErrorState";
-import { useDebounce } from "../hooks/useDebounce";
+import { useCatalog } from "../hooks/useCatalog";
 import { useUnitsQuery } from "../hooks/useUnitsQuery";
-import { catalogKeys } from "../queries/catalogKeys";
+import { cn } from "../lib/cn";
+import { pluralize } from "../lib/format";
+import { ease } from "../lib/motion";
 
 const PAGE_SIZE = 12;
 
 export default function UnitsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { search, update, clearFilters, tripQuery, activeFilterCount } = useStaySearch();
+  const catalog = useCatalog();
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
-  const page = Number(searchParams.get("page") ?? "1");
-  const cityId = searchParams.get("cityId") ?? "";
-  const categoryId = searchParams.get("categoryId") ?? "";
-  const minPrice = searchParams.get("minPrice") ?? "";
-  const maxPrice = searchParams.get("maxPrice") ?? "";
-
-  const [minPriceInput, setMinPriceInput] = useState(minPrice);
-  const [maxPriceInput, setMaxPriceInput] = useState(maxPrice);
-
-  const debouncedMinPrice = useDebounce(minPriceInput, 400);
-  const debouncedMaxPrice = useDebounce(maxPriceInput, 400);
-
-  const citiesQuery = useQuery({
-    queryKey: catalogKeys.cities(),
-    queryFn: listCities,
-    staleTime: 5 * 60_000,
-  });
-
-  const categoriesQuery = useQuery({
-    queryKey: catalogKeys.categories(),
-    queryFn: listCategories,
-    staleTime: 5 * 60_000,
-  });
-  const currenciesQuery = useQuery({
-    queryKey: catalogKeys.currencies(),
-    queryFn: listCurrencies,
-    staleTime: 5 * 60_000,
-  });
-  const cities = citiesQuery.data ?? [];
-  const categories = categoriesQuery.data ?? [];
-  const currencies = currenciesQuery.data ?? [];
-  const catalogError =
-    citiesQuery.error ?? categoriesQuery.error ?? currenciesQuery.error;
-  const retryCatalogQueries = () => {
-    void Promise.all([
-      citiesQuery.refetch(),
-      categoriesQuery.refetch(),
-      currenciesQuery.refetch(),
-    ]);
-  };
-
-  const cityNameMap = new Map(cities.map((city) => [city.id, city.name]));
-  const categoryNameMap = new Map(
-    categories.map((category) => [category.id, category.name]),
-  );
-  const currencyCodeMap = new Map(
-    currencies.map((currency) => [currency.id, currency.code]),
-  );
-
-  const safePage = Number.isFinite(page) && page > 0 ? page : 1;
-
-  const filters = {
-    page: safePage,
+  const unitsQuery = useUnitsQuery({
+    page: search.page,
     limit: PAGE_SIZE,
-    cityId: cityId || undefined,
-    categoryId: categoryId || undefined,
-    minPrice: minPrice ? Number(minPrice) : undefined,
-    maxPrice: maxPrice ? Number(maxPrice) : undefined,
+    cityId: search.cityId || undefined,
+    categoryId: search.categoryId || undefined,
+    minPrice: search.minPrice ? Number(search.minPrice) : undefined,
+    maxPrice: search.maxPrice ? Number(search.maxPrice) : undefined,
+  });
+
+  const units = unitsQuery.data?.units ?? [];
+  const meta = unitsQuery.data?.meta;
+  // The API can't filter by guest count, so it's applied to the loaded page.
+  const visibleUnits = search.guests
+    ? units.filter((unit) => unit.maxGuests >= (search.guests ?? 0))
+    : units;
+  const hasFilters = activeFilterCount > 0 || Boolean(search.categoryId) || Boolean(search.guests);
+  const totalPages = meta?.totalPages ?? (units.length < PAGE_SIZE ? search.page : search.page + 1);
+  const categoryName = search.categoryId ? catalog.categoryName(search.categoryId) : undefined;
+  const cityLabel = search.cityId ? catalog.locationLabel(search.cityId) : undefined;
+
+  const goToPage = (page: number) => {
+    update({ page });
+    document.getElementById("stays")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const {
-    data: units = [],
-    isLoading,
-    isFetching,
-    error,
-    refetch,
-  } = useUnitsQuery(filters);
+  const heading = hasFilters
+    ? [categoryName ? `${categoryName} stays` : "Stays", cityLabel && `in ${cityLabel}`]
+        .filter(Boolean)
+        .join(" ")
+    : "New stays this season";
 
-  const hasActiveFilters = Boolean(
-    cityId || categoryId || minPrice || maxPrice,
-  );
-
-  const updateParam = useCallback(
-    (key: string, value: string) => {
-      setSearchParams((current) => {
-        const next = new URLSearchParams(current);
-
-        if (value) {
-          next.set(key, value);
-        } else {
-          next.delete(key);
-        }
-
-        next.set("page", "1");
-        return next;
-      });
-    },
-    [setSearchParams],
-  );
-
-  useEffect(() => {
-    if (minPriceInput === debouncedMinPrice && minPrice !== debouncedMinPrice) {
-      updateParam("minPrice", debouncedMinPrice);
-    }
-  }, [debouncedMinPrice, minPrice, minPriceInput, updateParam]);
-
-  useEffect(() => {
-    if (maxPriceInput === debouncedMaxPrice && maxPrice !== debouncedMaxPrice) {
-      updateParam("maxPrice", debouncedMaxPrice);
-    }
-  }, [debouncedMaxPrice, maxPrice, maxPriceInput, updateParam]);
-
-  useEffect(() => {
-    const syncDraftsFromHistory = () => {
-      const params = new URLSearchParams(window.location.search);
-      setMinPriceInput(params.get("minPrice") ?? "");
-      setMaxPriceInput(params.get("maxPrice") ?? "");
-    };
-
-    window.addEventListener("popstate", syncDraftsFromHistory);
-    return () => window.removeEventListener("popstate", syncDraftsFromHistory);
-  }, []);
-
-  const handlePageChange = (nextPage: number) => {
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set("page", String(Math.max(1, nextPage)));
-      return next;
-    });
-  };
-
-  const clearFilters = () => {
-    setMinPriceInput("");
-    setMaxPriceInput("");
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.delete("cityId");
-      next.delete("categoryId");
-      next.delete("minPrice");
-      next.delete("maxPrice");
-      next.set("page", "1");
-      return next;
-    });
-  };
+  // With a guest count the list is filtered here, so count what's shown.
+  const resultLabel = unitsQuery.isLoading
+    ? "Loading stays…"
+    : search.guests
+      ? `${pluralize(visibleUnits.length, "stay")} for ${pluralize(search.guests, "guest")}${totalPages > 1 ? " on this page" : ""}`
+      : pluralize(meta?.total ?? visibleUnits.length, "stay");
 
   return (
-    <PageTransition>
-      <main className="discovery-page">
-        {/* Hero section — shown on page 1 without active filters */}
-        {safePage === 1 && !hasActiveFilters && <HeroSection />}
+    <main className="grid grid-cols-[minmax(0,1fr)] gap-14 pt-4 pb-4 sm:gap-20 sm:pt-6">
+      <HomeHero
+        cities={catalog.cities}
+        totalStays={hasFilters ? undefined : meta?.total}
+        search={search}
+        onSearch={(values) => {
+          update(values);
+          document.getElementById("stays")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }}
+      />
 
-        <div id="listings" className="discovery-section-header">
-          <header className="discovery-heading">
-            <div>
-              <p className="discovery-eyebrow">SHELTER / STAYS</p>
-              <h1>Find your next place</h1>
-              <p>Thoughtful stays for the time you want to spend away.</p>
-            </div>
-            <p className="discovery-result-count" aria-live="polite">
-              {isLoading
-                ? "Loading stays..."
-                : isFetching
-                  ? "Updating stays..."
-                  : `${units.length} ${units.length === 1 ? "stay" : "stays"} on this page`}
+      <section id="stays" aria-labelledby="stays-title" className="grid scroll-mt-24 grid-cols-[minmax(0,1fr)] gap-8">
+        <CategoryChips
+          categories={catalog.categories}
+          value={search.categoryId}
+          onChange={(categoryId) => update({ categoryId })}
+          filterCount={activeFilterCount}
+          onOpenFilters={() => setFiltersOpen(true)}
+        />
+
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="grid gap-1">
+            <motion.h2
+              key={heading}
+              id="stays-title"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.3, ease: ease.out }}
+              className="text-[26px] text-ink sm:text-[28px]"
+            >
+              {heading}
+            </motion.h2>
+            <p className="text-sm text-text" aria-live="polite">
+              {hasFilters
+                ? resultLabel
+                : "Handpicked by hosts who care, and easy to book."}
             </p>
-          </header>
+          </div>
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
+              Clear filters
+            </Button>
+          )}
         </div>
 
-        {catalogError && (
-          <QueryErrorState error={catalogError} onRetry={retryCatalogQueries} />
+        {/* One banner is enough when the whole service is down. */}
+        {catalog.error && !unitsQuery.error && (
+          <QueryErrorState error={catalog.error} onRetry={catalog.retry} />
         )}
 
-        <section className="discovery-filter-panel" aria-label="Filter stays">
-          <div className="discovery-filter-grid">
-            <label className="discovery-field">
-              <span>City</span>
-              <select
-                value={cityId}
-                onChange={(event) => updateParam("cityId", event.target.value)}
-              >
-                <option value="">All cities</option>
-                {cities.map((city) => (
-                  <option key={city.id} value={city.id}>
-                    {city.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="discovery-field">
-              <span>Category</span>
-              <select
-                value={categoryId}
-                onChange={(event) =>
-                  updateParam("categoryId", event.target.value)
-                }
-              >
-                <option value="">All categories</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.id}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div className="discovery-field">
-              <label htmlFor="minimum-price">Minimum price</label>
-              <input
-                id="minimum-price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={minPriceInput}
-                onChange={(event) => setMinPriceInput(event.target.value)}
-                placeholder="0"
-              />
-            </div>
-
-            <div className="discovery-field">
-              <label htmlFor="maximum-price">Maximum price</label>
-              <input
-                id="maximum-price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={maxPriceInput}
-                onChange={(event) => setMaxPriceInput(event.target.value)}
-                placeholder="500"
-              />
-            </div>
-          </div>
-
-          {hasActiveFilters && (
-            <div className="discovery-active-filters" aria-label="Active filters">
-              {cityId && (
-                <button
-                  className="filter-chip"
-                  type="button"
-                  aria-label={`Remove city filter: ${cityNameMap.get(cityId) ?? cityId}`}
-                  onClick={() => updateParam("cityId", "")}
-                >
-                  {cityNameMap.get(cityId) ?? "City"}{" "}
-                  <span aria-hidden="true">×</span>
-                </button>
-              )}
-              {categoryId && (
-                <button
-                  className="filter-chip"
-                  type="button"
-                  aria-label={`Remove category filter: ${categoryNameMap.get(categoryId) ?? categoryId}`}
-                  onClick={() => updateParam("categoryId", "")}
-                >
-                  {categoryNameMap.get(categoryId) ?? "Category"}{" "}
-                  <span aria-hidden="true">×</span>
-                </button>
-              )}
-              {minPrice && (
-                <button
-                  className="filter-chip"
-                  type="button"
-                  aria-label={`Remove minimum price filter: ${minPrice}`}
-                  onClick={() => {
-                    setMinPriceInput("");
-                    updateParam("minPrice", "");
-                  }}
-                >
-                  From {minPrice} <span aria-hidden="true">×</span>
-                </button>
-              )}
-              {maxPrice && (
-                <button
-                  className="filter-chip"
-                  type="button"
-                  aria-label={`Remove maximum price filter: ${maxPrice}`}
-                  onClick={() => {
-                    setMaxPriceInput("");
-                    updateParam("maxPrice", "");
-                  }}
-                >
-                  Up to {maxPrice} <span aria-hidden="true">×</span>
-                </button>
-              )}
-              <Button
-                type="button"
-                variant="quiet"
-                size="small"
-                onClick={clearFilters}
-              >
-                Clear all
-              </Button>
-            </div>
-          )}
-        </section>
-
-        {error ? (
-          <QueryErrorState error={error} onRetry={() => void refetch()} />
-        ) : isLoading ? (
-          <section className="discovery-grid" aria-label="Loading stay results">
-            {Array.from({ length: 6 }).map((_, index) => (
+        {unitsQuery.error ? (
+          <QueryErrorState
+            error={unitsQuery.error}
+            onRetry={() => {
+              void unitsQuery.refetch();
+              if (catalog.error) catalog.retry();
+            }}
+          />
+        ) : unitsQuery.isLoading ? (
+          <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" aria-busy="true" aria-label="Loading stays">
+            {Array.from({ length: 8 }, (_, index) => (
               <UnitCardSkeleton key={index} />
             ))}
-          </section>
-        ) : !units.length ? (
+          </div>
+        ) : visibleUnits.length === 0 ? (
           <EmptyState
-            icon="⌕"
-            title="No units found"
-            description="No stays match your current filters. Try changing them."
+            icon={<SearchX />}
+            title={units.length ? "No stays for that many guests here" : "No stays match your search"}
+            description={
+              units.length
+                ? "Try fewer guests, or look at the next page."
+                : "Try another city or category, or widen your price range."
+            }
             action={
-              hasActiveFilters ? (
-                <Button type="button" variant="secondary" onClick={clearFilters}>
+              hasFilters ? (
+                <Button variant="outline" onClick={clearFilters}>
                   Clear filters
                 </Button>
               ) : undefined
             }
           />
         ) : (
-          <>
-            <motion.section
-              className="discovery-grid"
-              aria-label="Stay results"
-            >
-              {units.map((unit, index) => (
-                <motion.div
+          <motion.ul
+            aria-label="Stays"
+            className={cn(
+              "grid grid-cols-1 gap-x-6 gap-y-10 transition-opacity duration-300 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+              unitsQuery.isPlaceholderData && "pointer-events-none opacity-60",
+            )}
+          >
+            <AnimatePresence mode="popLayout" initial={false}>
+              {visibleUnits.map((unit, index) => (
+                <motion.li
                   key={unit.id}
+                  layout
                   initial={{ opacity: 0, y: 24 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    duration: 0.4,
-                    delay: index * 0.055,
-                    ease: "easeOut",
-                  }}
+                  animate={{ opacity: 1, y: 0, transition: { delay: Math.min(index, 8) * 0.05, duration: 0.45, ease: ease.out } }}
+                  exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.2 } }}
                 >
                   <UnitCard
                     unit={unit}
-                    cityName={cityNameMap.get(unit.cityId) ?? unit.cityId}
-                    categoryName={
-                      categoryNameMap.get(unit.categoryId) ?? unit.categoryId
-                    }
-                    currencyCode={currencyCodeMap.get(unit.currencyId)}
+                    locationLabel={catalog.locationLabel(unit.cityId)}
+                    categoryName={catalog.categoryName(unit.categoryId)}
+                    currencyCode={catalog.currencyCode(unit.currencyId)}
+                    linkQuery={tripQuery}
                   />
-                </motion.div>
+                </motion.li>
               ))}
-            </motion.section>
-
-            <nav className="discovery-pagination" aria-label="Unit result pages">
-              <Button
-                className="discovery-pagination-arrow"
-                variant="secondary"
-                size="small"
-                type="button"
-                aria-label="Previous page"
-                onClick={() => handlePageChange(safePage - 1)}
-                disabled={safePage === 1 || isFetching}
-              >
-                <span aria-hidden="true">←</span>
-              </Button>
-
-              <span aria-current="page">
-                <span className="discovery-pagination-label">PAGE</span>
-                {safePage}
-              </span>
-
-              <Button
-                className="discovery-pagination-arrow"
-                variant="secondary"
-                size="small"
-                type="button"
-                aria-label="Next page"
-                onClick={() => handlePageChange(safePage + 1)}
-                disabled={isFetching || units.length < PAGE_SIZE}
-              >
-                <span aria-hidden="true">→</span>
-              </Button>
-            </nav>
-          </>
+            </AnimatePresence>
+          </motion.ul>
         )}
-      </main>
-    </PageTransition>
+
+        <Pagination
+          page={search.page}
+          totalPages={totalPages}
+          onChange={goToPage}
+          disabled={unitsQuery.isFetching}
+          label="Stay result pages"
+        />
+      </section>
+
+      <HostCta />
+
+      <FiltersModal
+        isOpen={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        cities={catalog.cities}
+        initial={search}
+        onApply={(values) => update(values)}
+      />
+    </main>
   );
 }
