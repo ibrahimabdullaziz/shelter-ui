@@ -208,13 +208,14 @@ function StarPicker({
   );
 }
 
-function ReviewForm({ unitId }: { unitId: string }) {
+export function ReviewForm({ unitId, onPosted }: { unitId: string; onPosted?: () => void }) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: (values: CreateReviewFormValues) =>
       createUnitReview(unitId, { rating: values.rating, comment: values.comment?.trim() || undefined }),
     onSuccess: async () => {
       toast.success("Thanks! Your review is live.");
+      onPosted?.();
       await queryClient.invalidateQueries({ queryKey: reviewKeys.byUnit(unitId) });
     },
   });
