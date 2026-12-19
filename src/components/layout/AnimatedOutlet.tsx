@@ -8,7 +8,7 @@ import { fadeUp } from "../../lib/motion";
  * starts leaving, so it animates out with its own content instead of the next
  * route's. Nested routes (like the host tabs) keep updating while present.
  */
-function FrozenOutlet() {
+export function FrozenOutlet() {
   const outlet = useOutlet();
   const location = useLocation();
   const isPresent = useIsPresent();
@@ -22,9 +22,14 @@ function FrozenOutlet() {
   return isPresent ? outlet : snapshot.outlet;
 }
 
-/** Host dashboard tabs animate inside the dashboard, not as whole pages. */
+/**
+ * Routes that share a layout animate inside it, not as whole pages:
+ * the host dashboard tabs, and Log in / Sign up (the photo panel stays put).
+ */
 function routeGroup(pathname: string) {
-  return pathname.startsWith("/host") ? "/host" : pathname;
+  if (pathname.startsWith("/host")) return "/host";
+  if (pathname === "/login" || pathname === "/register") return "/auth-split";
+  return pathname;
 }
 
 interface AnimatedOutletProps {
