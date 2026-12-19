@@ -29,6 +29,12 @@ export interface RegisterPayload {
   password: string;
   firstName: string;
   lastName: string;
+  /** Defaults to GUEST on the server. ADMIN can't be chosen. */
+  role?: Extract<Role, "GUEST" | "HOST">;
+}
+
+export interface ResendVerificationResponse {
+  retryAfterSeconds: number;
 }
 
 export type RegisterRequest = RegisterPayload;
@@ -114,6 +120,24 @@ export interface Unit {
   isActive?: boolean;
   ownerId?: string;
   photos?: UnitPhoto[];
+  createdAt?: string;
+  /** Included by GET /api/units/:id only. */
+  city?: City & { country?: Country };
+  category?: Category;
+  currency?: Currency;
+  owner?: Pick<User, "firstName" | "lastName">;
+}
+
+export interface PageMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface UnitPage {
+  units: Unit[];
+  meta?: PageMeta;
 }
 
 export interface UnitFilters {
@@ -150,19 +174,33 @@ export interface Booking {
   guestId: string;
   checkIn: string;
   checkOut: string;
+  guests?: number;
   totalPrice: number | string;
   status: BookingStatus;
+  createdAt?: string;
+  unit?: Unit;
+  /** Included by GET /api/bookings/host only. */
+  guest?: Pick<User, "id" | "firstName" | "lastName">;
 }
 
 export interface CreateBookingPayload {
   unitId: string;
   checkIn: string;
   checkOut: string;
+  guests?: number;
 }
 
 export interface UpdateBookingPayload {
   checkIn: string;
   checkOut: string;
+  guests?: number;
+}
+
+export interface UnitAvailability {
+  unitId: string;
+  from: string;
+  to: string;
+  bookedRanges: Array<{ checkIn: string; checkOut: string }>;
 }
 
 export interface CreateCountryPayload {
@@ -193,9 +231,10 @@ export interface Review {
   id: string;
   unitId: string;
   guestId: string;
-  guest?: Pick<User, "firstName" | "lastName"> | null;
+  guest?: Pick<User, "firstName" | "lastName"> & { id?: string } | null;
   rating: number;
-  comment?: string;
+  comment?: string | null;
+  createdAt?: string;
 }
 
 export interface UnitReviews {

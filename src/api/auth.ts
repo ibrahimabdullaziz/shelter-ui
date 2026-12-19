@@ -6,6 +6,7 @@ import type {
   LoginPayload,
   RegisterPayload,
   RegisterResponse,
+  ResendVerificationResponse,
   ResetPasswordPayload,
   User,
   VerifyEmailPayload,
@@ -65,4 +66,25 @@ export async function resetPassword(
     payload,
   );
   return response.data.data;
+}
+
+/** Revokes the refresh session on the server. */
+export async function logout(refreshToken: string): Promise<void> {
+  await client.post("/api/auth/logout", { token: refreshToken });
+}
+
+export async function resendVerification(
+  email: string,
+): Promise<ResendVerificationResponse> {
+  const response = await client.post<ApiResponse<ResendVerificationResponse>>(
+    "/api/auth/resend-verification",
+    { email },
+  );
+  return response.data.data;
+}
+
+/** Upgrades the signed-in user to HOST. The role lives in the JWT, so new tokens are stored. */
+export async function becomeHost(): Promise<AuthTokens> {
+  const response = await client.post<AuthResponse>("/api/auth/become-host");
+  return storeAuth(response.data);
 }

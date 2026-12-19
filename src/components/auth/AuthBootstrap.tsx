@@ -1,3 +1,4 @@
+import { cn } from "../../lib/cn";
 import { isAxiosError } from "axios";
 import { useEffect, type ReactNode } from "react";
 import { useCurrentUserQuery } from "../../hooks/useAuthQueries";
@@ -70,21 +71,26 @@ export function AuthBootstrap({ children }: AuthBootstrapProps) {
     <>
       {(isChecking || hasError) && (
         <div
-          className={`session-status-banner${hasError ? " is-error" : ""}`}
+          className={cn(
+            "fixed inset-x-0 top-4 z-[95] mx-auto flex w-max max-w-[calc(100vw-2rem)] items-center gap-3 rounded-pill border px-4 py-2 text-[13px] shadow-float",
+            hasError ? "border-primary/25 bg-danger-soft text-danger" : "border-border bg-surface text-text",
+          )}
           role={hasError ? "alert" : "status"}
           aria-live={hasError ? "assertive" : "polite"}
           aria-busy={isChecking}
         >
-          <span className="session-status-indicator" aria-hidden="true" />
-          <span>
-            {isChecking
-              ? "Checking your session"
-              : "We could not check your session."}
-          </span>
+          <span
+            aria-hidden="true"
+            className={cn(
+              "size-2 rounded-full",
+              hasError ? "bg-primary" : "animate-pulse bg-olive",
+            )}
+          />
+          <span>{isChecking ? "Checking your session…" : "We couldn’t check your session."}</span>
           {hasError && (
             <button
-              className="session-status-retry"
               type="button"
+              className="font-semibold text-primary underline-offset-4 hover:underline"
               onClick={() => {
                 setAuthStatus("initializing");
                 void currentUserQuery.refetch();

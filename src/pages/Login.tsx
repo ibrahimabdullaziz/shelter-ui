@@ -1,19 +1,36 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { isAxiosError } from "axios";
+import { Mail } from "lucide-react";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { AuthFormLayout } from "../components/auth/AuthFormLayout";
+import { AuthHeading } from "../components/auth/AuthSplitLayout";
+import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
+import { Checkbox } from "../components/ui/Checkbox";
+import { Field, Input } from "../components/ui/Field";
+import { describedBy } from "../components/ui/fieldUtils";
+import { PasswordInput } from "../components/ui/PasswordInput";
+import { toast } from "../components/ui/toastStore";
+import { useLoginMutation } from "../hooks/useAuthQueries";
 import { getApiErrorMessage } from "../lib/getApiErrorMessage";
 import {
   loginSchema,
   type LoginFormValues,
 } from "../lib/validation/authSchemas";
-import { useLoginMutation } from "../hooks/useAuthQueries";
-import { useAuthStore } from "../store/authStore";
+import { setRememberMe, useAuthStore } from "../store/authStore";
 
-interface RedirectState {
-  from?: { pathname?: string };
+interface LoginLocationState {
+  from?: { pathname?: string; search?: string };
+  email?: unknown;
+}
+
+function loginErrorMessage(error: unknown) {
+  // On this form a 401 means wrong credentials, not an expired session.
+  if (isAxiosError(error) && error.response?.status === 401) {
+    return "That email and password don't match. Try again, or reset your password.";
+  }
+  return getApiErrorMessage(error);
 }
 
 export default function Login() {
@@ -21,14 +38,24 @@ export default function Login() {
   const location = useLocation();
   const authStatus = useAuthStore((state) => state.authStatus);
   const mutation = useLoginMutation();
+
+  const state = location.state as LoginLocationState | null;
+  const redirectTo = state?.from?.pathname
+    ? `${state.from.pathname}${state.from.search ?? ""}`
+    : "/";
+
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
-
-  const redirectTo =
-    (location.state as RedirectState | null)?.from?.pathname ?? "/";
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      email: typeof state?.email === "string" ? state.email : "",
+      password: "",
+      remember: true,
+    },
+  });
 
   useEffect(() => {
     if (authStatus === "authenticated") {
@@ -36,82 +63,79 @@ export default function Login() {
     }
   }, [authStatus, navigate, redirectTo]);
 
-  if (authStatus === "authenticated") {
-    return <main aria-busy="true">Returning to Shelter...</main>;
-  }
-
   if (authStatus === "forbidden") {
     return <Navigate to="/403" replace />;
   }
 
-  const onSubmit = handleSubmit((values) => mutation.mutate(values));
+  if (authStatus === "authenticated") {
+    return (
+      <p className="text-sm text-text" aria-busy="true">
+        Taking you back to Shelter…
+      </p>
+    );
+  }
+
+  const onSubmit = handleSubmit(({ email, password, remember }) => {
+    setRememberMe(remember);
+    mutation.mutate(
+      { email, password },
+      { onSuccess: () => toast.success("Welcome back!") },
+    );
+  });
 
   return (
-    <AuthFormLayout
-      eyebrow="WELCOME BACK"
-      title="Log in to Shelter"
-      description="Sign in to continue to your stays and saved places."
-    >
-      <form className="auth-form" onSubmit={onSubmit} noValidate>
-        {mutation.isError && (
-          <p className="form-error form-error-summary" role="alert">
-            {getApiErrorMessage(mutation.error)}
-          </p>
-        )}
+    <>
+      <AuthHeading title="Welcome back" subtitle="Log in to plan your next warm getaway." />
 
-        <label className="form-field">
-          <span>Email</span>
-          <input
+      <form className="grid gap-5" onSubmit={onSubmit} noValidate>
+        <Alert>{mutation.isError ? loginErrorMessage(mutation.error) : null}</Alert>
+
+        <Field label="Email address" htmlFor="login-email" error={errors.email?.message}>
+          <Input
+            id="login-email"
             type="email"
             autoComplete="email"
-            aria-invalid={Boolean(errors.email)}
-            aria-describedby={errors.email ? "login-email-error" : undefined}
+            placeholder="you@example.com"
+            icon={<Mail />}
+            {...describedBy("login-email", errors.email?.message)}
             {...register("email")}
           />
-          {errors.email && (
-            <small className="form-error" id="login-email-error">
-              {errors.email.message}
-            </small>
-          )}
-        </label>
+        </Field>
 
-        <label className="form-field">
-          <span>Password</span>
-          <input
-            type="password"
+        <Field label="Password" htmlFor="login-password" error={errors.password?.message}>
+          <PasswordInput
+            id="login-password"
             autoComplete="current-password"
-            aria-invalid={Boolean(errors.password)}
-            aria-describedby={
-              errors.password ? "login-password-error" : undefined
-            }
+            placeholder="Your password"
+            {...describedBy("login-password", errors.password?.message)}
             {...register("password")}
           />
-          {errors.password && (
-            <small className="form-error" id="login-password-error">
-              {errors.password.message}
-            </small>
-          )}
-        </label>
+        </Field>
 
-        <div className="auth-recovery-links">
-          <Link to="/forgot-password">Forgot password?</Link>
-          <Link to="/verify-email">Verify email</Link>
+        <div className="-mt-1 flex items-center justify-between gap-3">
+          <Checkbox label="Remember me" {...register("remember")} />
+          <Link
+            to="/forgot-password"
+            className="text-[13px] font-semibold text-primary transition-colors hover:text-primary-strong"
+          >
+            Forgot password?
+          </Link>
         </div>
 
-        <Button
-          className="auth-submit"
-          type="submit"
-          variant="primary"
-          size="large"
-          disabled={mutation.isPending}
-        >
-          {mutation.isPending ? "Signing in..." : "Log in"}
+        <Button type="submit" variant="primary" size="lg" block loading={mutation.isPending}>
+          Log in
         </Button>
       </form>
 
-      <p className="auth-switch">
-        New to Shelter? <Link to="/register">Create an account</Link>
+      <p className="mt-7 text-sm text-text">
+        New to Shelter?{" "}
+        <Link
+          to="/register"
+          className="font-semibold text-primary transition-colors hover:text-primary-strong"
+        >
+          Create an account
+        </Link>
       </p>
-    </AuthFormLayout>
+    </>
   );
 }

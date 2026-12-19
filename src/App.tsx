@@ -1,8 +1,9 @@
-import { useEffect } from "react";
-import { useLocation, useOutlet } from "react-router-dom";
+import { LayoutGroup, MotionConfig } from "motion/react";
+import { useLocation } from "react-router-dom";
+import { AnimatedOutlet } from "./components/layout/AnimatedOutlet";
 import { Footer } from "./components/layout/Footer";
 import { Navbar } from "./components/layout/Navbar";
-import "./App.css";
+import { Toaster } from "./components/ui/Toast";
 
 const authPaths = new Set([
   "/login",
@@ -13,32 +14,26 @@ const authPaths = new Set([
 ]);
 
 function App() {
-  const location = useLocation();
-  const { pathname } = location;
-  const outlet = useOutlet();
+  const { pathname } = useLocation();
   const isAuthPage = authPaths.has(pathname);
 
-  useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }, [pathname]);
-
-  const routeContent = (
-      <div
-        className={isAuthPage ? "auth-route-transition" : "route-transition"}
-        key={pathname}
-      >
-        {outlet}
-      </div>
-  );
-
-  if (isAuthPage) return routeContent;
-
   return (
-    <div className="site-shell">
-      <Navbar />
-      <div className="site-content">{routeContent}</div>
-      <Footer />
-    </div>
+    <MotionConfig reducedMotion="user">
+      <LayoutGroup>
+        {isAuthPage ? (
+          <AnimatedOutlet />
+        ) : (
+          <div className="flex min-h-dvh flex-col">
+            <Navbar />
+            <div className="flex-1">
+              <AnimatedOutlet />
+            </div>
+            <Footer />
+          </div>
+        )}
+      </LayoutGroup>
+      <Toaster />
+    </MotionConfig>
   );
 }
 

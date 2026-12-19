@@ -1,10 +1,9 @@
 import { Suspense } from "react";
-import {
-  createBrowserRouter,
-  Navigate,
-} from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 import App from "../App";
 import { RouteErrorPage } from "../components/errors/RouteErrorPage";
+import { StatusPage } from "../components/errors/StatusPage";
+import { ButtonLink } from "../components/ui/Button";
 import { ProtectedRoute } from "../components/layout/ProtectedRoute";
 import {
   HostBookingsPage,
@@ -12,6 +11,7 @@ import {
   HostOverviewPage,
   HostUnitsPage,
 } from "./hostPages";
+import { AuthSplitLayout } from "../components/auth/AuthSplitLayout";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
 import {
@@ -32,17 +32,32 @@ export const router = createBrowserRouter([
     element: <App />,
     errorElement: <RouteErrorPage />,
     children: [
-      { path: "login", element: <Login /> },
-      { path: "register", element: <Register /> },
+      {
+        // Log in and Sign up share the split layout, so the photo stays put between them.
+        element: <AuthSplitLayout />,
+        children: [
+          { path: "login", element: <Login /> },
+          { path: "register", element: <Register /> },
+        ],
+      },
       { path: "verify-email", element: <VerifyEmailPage /> },
       { path: "forgot-password", element: <ForgotPasswordPage /> },
       { path: "reset-password", element: <ResetPasswordPage /> },
       {
         path: "403",
         element: (
-          <main className="route-state">
-            You do not have permission to view this page.
-          </main>
+          <StatusPage
+            code="403"
+            title="You can’t open this page"
+            description="Your account doesn’t have access to this part of Shelter. If you think it should, try signing in with a different account."
+          >
+            <ButtonLink to="/" variant="primary">
+              Back to stays
+            </ButtonLink>
+            <ButtonLink to="/login" variant="outline">
+              Switch account
+            </ButtonLink>
+          </StatusPage>
         ),
       },
       {
@@ -50,7 +65,8 @@ export const router = createBrowserRouter([
         children: [
           { path: "favorites", element: <FavoritesPage /> },
           {
-            element: <ProtectedRoute allowedRoles={["GUEST"]} />,
+            // Hosts can book stays too.
+            element: <ProtectedRoute allowedRoles={["GUEST", "HOST"]} />,
             children: [
               {
                 path: "bookings/:id/confirmation",
@@ -70,12 +86,8 @@ export const router = createBrowserRouter([
                 element: (
                   <Suspense
                     fallback={
-                      <main
-                        className="route-state"
-                        aria-busy="true"
-                        aria-live="polite"
-                      >
-                        Loading host dashboard...
+                      <main aria-busy="true" aria-live="polite" className="mx-auto mt-24 text-center text-sm text-text">
+                        Loading your dashboard…
                       </main>
                     }
                   >
@@ -99,7 +111,20 @@ export const router = createBrowserRouter([
       { index: true, element: <UnitsPage /> },
       { path: "units", element: <UnitsPage /> },
       { path: "units/:id", element: <UnitDetailPage /> },
-      { path: "*", element: <Navigate to="/" replace /> },
+      {
+        path: "*",
+        element: (
+          <StatusPage
+            code="404"
+            title="We can’t find that page"
+            description="The link may be old, or the page may have moved. Stays are still a few clicks away."
+          >
+            <ButtonLink to="/" variant="primary">
+              Back to stays
+            </ButtonLink>
+          </StatusPage>
+        ),
+      },
     ],
   },
 ]);

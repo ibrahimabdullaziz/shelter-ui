@@ -18,6 +18,7 @@ export const unitKeys = {
   mine: () => [...unitKeys.all, "mine"] as const,
   details: () => [...unitKeys.all, "detail"] as const,
   detail: (id: string) => [...unitKeys.details(), id] as const,
+  availability: (id: string) => [...unitKeys.detail(id), "availability"] as const,
   mutations: () => [...unitKeys.all, "mutation"] as const,
   photoUpload: (id: string) =>
     [...unitKeys.mutations(), "photo-upload", id] as const,

@@ -3,15 +3,30 @@ import type {
   CreateUnitPayload,
   Unit,
   UnitFilters,
+  UnitPage,
   UnitPhoto,
+  PageMeta,
+  UnitAvailability,
   UpdateUnitPayload,
 } from "../types/api";
 import client from "./client";
 
-export async function listUnits(filters: UnitFilters = {}): Promise<Unit[]> {
-  const response = await client.get<ApiResponse<Unit[]>>("/api/units", {
-    params: filters,
-  });
+export async function listUnits(filters: UnitFilters = {}): Promise<UnitPage> {
+  const response = await client.get<ApiResponse<Unit[]> & { meta?: PageMeta }>(
+    "/api/units",
+    { params: filters },
+  );
+  return { units: response.data.data, meta: response.data.meta };
+}
+
+export async function getUnitAvailability(
+  id: string,
+  range: { from?: string; to?: string } = {},
+): Promise<UnitAvailability> {
+  const response = await client.get<ApiResponse<UnitAvailability>>(
+    `/api/units/${id}/availability`,
+    { params: range },
+  );
   return response.data.data;
 }
 

@@ -1,161 +1,112 @@
-import { useIsMutating } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Button } from "../../ui/Button";
-import { useUnitQuery } from "../../../hooks/useUnitsQuery";
-import {
-  favoriteQueryKeys,
-  useFavoriteUnitIds,
-  useToggleFavoriteMutation,
-} from "../../../hooks/useFavorites";
-import { useAuthStore } from "../../../store/authStore";
-import { useCurrentUserQuery } from "../../../hooks/useAuthQueries";
-import { getApiErrorMessage } from "../../../lib/getApiErrorMessage";
+import { Heart, ImageOff } from "lucide-react";
+import { motion } from "motion/react";
+import { Link } from "react-router-dom";
+import { useFavoriteToggle } from "../../../hooks/useFavoriteToggle";
+import { cn } from "../../../lib/cn";
+import { formatPrice, pluralize } from "../../../lib/format";
+import { spring } from "../../../lib/motion";
 import type { Unit } from "../../../types/api";
+import { Tag } from "../../ui/Tag";
 
 interface UnitCardProps {
   unit: Unit;
-  cityName?: string;
+  /** "La Marsa, Tunisia" */
+  locationLabel?: string;
   categoryName?: string;
   currencyCode?: string;
+  /** Trip details to forward to the listing page (`?checkIn=…`). */
+  linkQuery?: string;
 }
 
-const DESCRIPTION_LIMIT = 56;
+function FavoriteButton({ unit }: { unit: Unit }) {
+  const { available, isAuthenticated, isFavorite, isPending, toggle } = useFavoriteToggle(unit);
+  if (!available) return null;
+
+  return (
+    <motion.button
+      type="button"
+      onClick={toggle}
+      disabled={isPending}
+      aria-pressed={isFavorite}
+      aria-label={isFavorite ? `Remove ${unit.title} from favorites` : `Save ${unit.title} to favorites`}
+      title={isAuthenticated ? undefined : "Log in to save stays"}
+      whileTap={{ scale: 0.85 }}
+      className="absolute top-3 right-3 z-10 grid size-9 place-items-center rounded-full bg-white/95 shadow-card backdrop-blur transition-transform duration-200 hover:scale-105"
+    >
+      <motion.span
+        key={String(isFavorite)}
+        initial={isFavorite ? { scale: 0.4 } : false}
+        animate={{ scale: 1 }}
+        transition={spring.pop}
+        className="grid"
+      >
+        <Heart
+          aria-hidden="true"
+          className={cn(
+            "size-[18px] transition-colors duration-200",
+            isFavorite ? "fill-primary text-primary" : "text-ink",
+          )}
+        />
+      </motion.span>
+    </motion.button>
+  );
+}
 
 export function UnitCard({
   unit,
-  cityName,
+  locationLabel,
   categoryName,
   currencyCode,
+  linkQuery = "",
 }: UnitCardProps) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const {
-    data: unitDetails,
-    isLoading: isPhotoLoading,
-    isError: isPhotoError,
-  } = useUnitQuery(unit.id);
-  const isAuthenticated = useAuthStore(
-    (state) => state.authStatus === "authenticated",
-  );
-  const currentUserQuery = useCurrentUserQuery();
-  const isGuest = currentUserQuery.data?.role === "GUEST";
-  const canSaveFavorite = !isAuthenticated || isGuest;
-  const favoritesQuery = useFavoriteUnitIds(isGuest);
-  const favoriteMutation = useToggleFavoriteMutation();
-  const isFavoritePending =
-    useIsMutating({
-      mutationKey: favoriteQueryKeys.toggle(),
-      predicate: (mutation) => {
-        const variables = mutation.state.variables as
-          | { unitId?: string }
-          | undefined;
-        return variables?.unitId === unit.id;
-      },
-    }) > 0;
-  const isFavorite = favoritesQuery.data?.includes(unit.id) ?? false;
-  const description =
-    unit.description.length > DESCRIPTION_LIMIT
-      ? `${unit.description.slice(0, DESCRIPTION_LIMIT).trimEnd()}...`
-      : unit.description;
-
-  const coverPhoto = unitDetails?.photos?.[0];
-  let nightlyPrice = new Intl.NumberFormat(undefined, {
-    maximumFractionDigits: 2,
-  }).format(unit.pricePerNight);
-  if (currencyCode) {
-    try {
-      nightlyPrice = new Intl.NumberFormat(undefined, {
-        style: "currency",
-        currency: currencyCode,
-      }).format(unit.pricePerNight);
-    } catch {
-      nightlyPrice = `${nightlyPrice} ${currencyCode}`;
-    }
-  }
+  const cover = unit.photos?.[0];
 
   return (
-    <article className="unit-card">
-      <Link className="unit-card-link" to={`/units/${unit.id}`}>
-        <div className="unit-card-media">
-          {coverPhoto ? (
-            <img
-              src={coverPhoto.url}
-              alt={`${unit.title} cover photo`}
-              loading="lazy"
-              decoding="async"
-            />
-          ) : (
-            <div className="unit-card-photo-placeholder" role="status">
-              {isPhotoLoading
-                ? "Loading photo"
-                : isPhotoError
-                  ? "Photo unavailable"
-                  : "No photo available"}
-            </div>
-          )}
-        </div>
-
-        <div className="unit-card-body">
-          <p className="unit-card-meta">
-            <span>{cityName ?? unit.cityId}</span>
-            <span aria-hidden="true">·</span>
-            <span>{categoryName ?? unit.categoryId}</span>
-          </p>
-          <h2 className="unit-card-title">{unit.title}</h2>
-          <p className="unit-card-description">{description}</p>
-
-          <div className="unit-card-price-row">
-            <span className="unit-card-price">{nightlyPrice}</span>
-            <span className="unit-card-price-unit">/ night</span>
-          </div>
-        </div>
-      </Link>
-
-      {canSaveFavorite && (
-        <Button
-          className="unit-favorite-toggle"
-          variant="secondary"
-          type="button"
-          aria-pressed={isFavorite}
-          aria-busy={isFavoritePending}
-          aria-label={
-            isFavorite
-              ? `Remove ${unit.title} from favorites`
-              : `Add ${unit.title} to favorites`
-          }
-          title={isAuthenticated ? undefined : "Sign in to save this unit"}
-          disabled={isFavoritePending}
-          onClick={() => {
-            if (!isAuthenticated) {
-              navigate("/login", { state: { from: location } });
-              return;
-            }
-            if (isGuest)
-              favoriteMutation.mutate({ unitId: unit.id, isFavorite });
-          }}
+    <article className="group relative">
+      <div className="relative">
+        <Link
+          to={`/units/${unit.id}${linkQuery}`}
+          className="block overflow-hidden rounded-media bg-sand focus-visible:outline-offset-4"
+          aria-label={unit.title}
         >
-          {isFavorite ? "♥" : "♡"}
-        </Button>
-      )}
+          <div className="aspect-square overflow-hidden">
+            {cover ? (
+              <img
+                src={cover.url}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="size-full object-cover transition-transform duration-700 ease-out-soft group-hover:scale-105"
+              />
+            ) : (
+              <div className="grid size-full place-items-center text-muted">
+                <ImageOff className="size-8" aria-hidden="true" />
+                <span className="sr-only">No photo yet</span>
+              </div>
+            )}
+          </div>
+        </Link>
+        {categoryName && (
+          <Tag variant="photo" className="pointer-events-none absolute top-3 left-3">
+            {categoryName}
+          </Tag>
+        )}
+        <FavoriteButton unit={unit} />
+      </div>
 
-      {favoritesQuery.isError && isGuest && (
-        <p className="unit-card-feedback" role="alert">
-          {getApiErrorMessage(favoritesQuery.error)}{" "}
-          <Button
-            type="button"
-            variant="quiet"
-            size="small"
-            onClick={() => void favoritesQuery.refetch()}
-          >
-            Retry favorites
-          </Button>
+      <Link to={`/units/${unit.id}${linkQuery}`} className="mt-3 grid gap-0.5" tabIndex={-1}>
+        <h3 className="truncate font-body text-[15px] font-semibold tracking-normal text-ink">
+          {unit.title}
+        </h3>
+        {locationLabel && <p className="truncate text-[13px] text-text">{locationLabel}</p>}
+        <p className="text-[13px] text-text">Up to {pluralize(unit.maxGuests, "guest")}</p>
+        <p className="mt-1 text-[13px] text-text">
+          <span className="text-[15px] font-semibold text-ink">
+            {formatPrice(unit.pricePerNight, currencyCode)}
+          </span>{" "}
+          / night
         </p>
-      )}
-      {favoriteMutation.isError && (
-        <p className="unit-card-feedback" role="alert">
-          {getApiErrorMessage(favoriteMutation.error)}
-        </p>
-      )}
+      </Link>
     </article>
   );
 }

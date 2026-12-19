@@ -3,6 +3,7 @@ import { z } from "zod";
 export const loginSchema = z.object({
   email: z.string().trim().email("Enter a valid email address."),
   password: z.string().min(1, "Enter your password."),
+  remember: z.boolean(),
 });
 
 export const registerSchema = z.object({
@@ -10,9 +11,10 @@ export const registerSchema = z.object({
   lastName: z.string().trim().min(1, "Enter your last name."),
   email: z.string().trim().email("Enter a valid email address."),
   password: z.string().min(8, "Password must be at least 8 characters long."),
+  wantsToHost: z.boolean(),
 });
 
-const emailSchema = z.string().trim().email("Enter a valid email address.");
+export const emailSchema = z.string().trim().email("Enter a valid email address.");
 const verificationCodeSchema = z
   .string()
   .trim()

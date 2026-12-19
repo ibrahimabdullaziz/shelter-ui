@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateBookingPrice } from "./bookingDateUtils";
+import { sanitizeTrip } from "./useBookingForm";
 
 describe("calculateBookingPrice", () => {
   it("calculates nights and total for a valid date range", () => {
@@ -31,5 +32,27 @@ describe("calculateBookingPrice", () => {
     expect(
       calculateBookingPrice("2026-10-10", "2026-10-13", Number.NaN),
     ).toEqual({ nights: 0, totalPrice: 0 });
+  });
+});
+
+describe("sanitizeTrip", () => {
+  const today = "2026-11-10";
+
+  it("keeps a valid future trip and caps guests at the listing's maximum", () => {
+    expect(sanitizeTrip({ checkIn: "2026-11-12", checkOut: "2026-11-16", guests: 9 }, today, 4)).toEqual({
+      checkIn: "2026-11-12",
+      checkOut: "2026-11-16",
+      guests: 4,
+    });
+  });
+
+  it("drops past or malformed dates, and a check-out that isn't after check-in", () => {
+    expect(sanitizeTrip({ checkIn: "2026-11-01", checkOut: "2026-11-16" }, today, 4)).toEqual({
+      checkIn: "",
+      checkOut: "",
+      guests: 1,
+    });
+    expect(sanitizeTrip({ checkIn: "2026-11-12", checkOut: "2026-11-12" }, today, 4).checkOut).toBe("");
+    expect(sanitizeTrip({ checkIn: "nope" }, today, 4).checkIn).toBe("");
   });
 });

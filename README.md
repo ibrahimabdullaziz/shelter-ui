@@ -53,9 +53,11 @@ Shelter is a React and TypeScript web app for discovering stays, managing bookin
 ## Tech stack
 
 - React, TypeScript, and Vite
+- Tailwind CSS v4 (design tokens in `src/styles/tokens.css`)
 - React Router
 - TanStack Query
 - Zustand
 - React Hook Form and Zod
-- Motion
+- Motion (`motion/react`) for transitions and springs
+- lucide-react icons
 

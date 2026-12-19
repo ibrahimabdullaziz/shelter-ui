@@ -1,0 +1,74 @@
+/*
+ * Design tokens from the Shelter Figma file (sampled from docs/design exports).
+ * Tailwind v4 turns every variable here into utilities:
+ *   --color-primary  → bg-primary / text-primary / border-primary
+ *   --radius-card    → rounded-card
+ *   --shadow-float   → shadow-float
+ *   --font-display   → font-display
+ */
+@theme {
+  /* Surfaces */
+  --color-canvas: #fbf6ef;
+  --color-surface: #ffffff;
+  --color-sand: #f4eadc;
+  --color-sand-muted: #efe9e3;
+
+  /* Text */
+  --color-ink: #2b1e17;
+  --color-text: #6e5d52;
+  --color-muted: #a39385;
+
+  /* Lines */
+  --color-border: #eee4d8;
+  --color-border-strong: #d9c8b4;
+
+  /* Brand */
+  --color-primary: #c8553d;
+  --color-primary-strong: #ad4330;
+  --color-primary-soft: #f9e4da;
+  --color-star: #e0a33a;
+  --color-olive: #6b7f4e;
+
+  /* Status */
+  --color-success: #5b7040;
+  --color-success-soft: #e8eddd;
+  --color-warning: #a86a12;
+  --color-warning-soft: #fcefd6;
+  --color-danger: #b2402c;
+  --color-danger-soft: #f9e0dc;
+  --color-info: #3f6f8f;
+  --color-info-soft: #e1ebf2;
+
+  /* Type */
+  --font-display: "Fraunces Variable", "Fraunces", Georgia, serif;
+  --font-body: "DM Sans Variable", "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--font-body);
+
+  /* Shape */
+  --radius-input: 10px;
+  --radius-card: 16px;
+  --radius-media: 18px;
+  --radius-hero: 24px;
+  --radius-pill: 999px;
+
+  /* Depth (warm-tinted) */
+  --shadow-card: 0 1px 2px rgb(43 30 23 / 0.04), 0 8px 24px rgb(43 30 23 / 0.06);
+  --shadow-float: 0 12px 40px rgb(43 30 23 / 0.12);
+  --shadow-primary: 0 6px 16px rgb(200 85 61 / 0.32);
+  --shadow-primary-lg: 0 10px 24px rgb(200 85 61 / 0.4);
+
+  /* Motion (mirrors src/lib/motion.ts) */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --animate-shimmer: shimmer 1.4s var(--ease-in-out-soft) infinite;
+
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+}

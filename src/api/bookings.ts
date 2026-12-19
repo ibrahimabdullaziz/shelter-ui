@@ -59,3 +59,11 @@ export async function listHostBookings(): Promise<Booking[]> {
     await client.get<ApiResponse<Booking[]>>("/api/bookings/host");
   return response.data.data;
 }
+
+/** Hosts mark a stay complete once the guest has checked out. */
+export async function completeBooking(id: string): Promise<Booking> {
+  const response = await client.patch<ApiResponse<Booking>>(
+    `/api/bookings/${id}/complete`,
+  );
+  return response.data.data;
+}
