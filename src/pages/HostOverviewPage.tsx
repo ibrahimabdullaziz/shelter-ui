@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import { ArrowUpRight, CalendarCheck, Clock3, House } from "lucide-react";
+import { ArrowUpRight, CalendarCheck, Clock3, House, Inbox } from "lucide-react";
 import { motion } from "motion/react";
 import { Link } from "react-router-dom";
 import { listHostBookings } from "../api/bookings";
@@ -107,7 +107,7 @@ export default function HostOverviewPage() {
           isError={bookingsQuery.isError}
         />
         <Stat
-          icon={<House />}
+          icon={<Inbox />}
           label="All requests"
           value={bookings.length}
           hint="Across every place"

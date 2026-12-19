@@ -3,7 +3,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { CalendarRange, Check, X } from "lucide-react";
 import { useState } from "react";
 import { completeBooking, listHostBookings } from "../api/bookings";
-import { calculateBookingPrice, formatBookingDate, formatCurrency } from "../components/features/bookings/bookingDateUtils";
+import { calculateBookingPrice, formatBookingDate } from "../components/features/bookings/bookingDateUtils";
+import { formatPrice } from "../lib/format";
 import { BookingStatusBadge } from "../components/features/bookings/BookingStatusBadge";
 import { useBookingActions } from "../components/features/bookings/useBookingActions";
 import { Alert } from "../components/ui/Alert";
@@ -69,7 +70,7 @@ function RequestRow({ booking }: { booking: Booking }) {
             </>
           ) : null}
         </p>
-        <p className="text-sm font-semibold text-ink">{formatCurrency(Number(booking.totalPrice), currency)}</p>
+        <p className="text-sm font-semibold text-ink">{formatPrice(Number(booking.totalPrice), currency, { cents: true })}</p>
         {(actions.error != null || complete.isError) && (
           <Alert>{getApiErrorMessage(actions.error ?? complete.error)}</Alert>
         )}
